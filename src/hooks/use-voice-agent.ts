@@ -469,78 +469,106 @@ export function useVoiceAgent() {
           let firstTokenTime: number | null = null
           let tokenCount = 0
 
-          for await (const event of llmStream) {
-            console.log('[VOICE AGENT EVENT]', JSON.stringify(event))
-            if (event.type === 'text_delta') {
-              const delta = event.text
-              if (!delta) continue
-              if (firstTokenTime === null) {
-                firstTokenTime = performance.now()
-              }
-              tokenCount++
-              assistantMessage += delta
-              splitter.push(delta)
-
-              const timeToFirstTokenMs = firstTokenTime - startTime
-              const durationSinceFirstToken = (performance.now() - firstTokenTime) / 1000
-              const tokensPerSecond = durationSinceFirstToken > 0 ? (tokenCount - 1) / durationSinceFirstToken : 0
-
-              updateAssistantMessage(assistantMessage, thinkingMessage, {
-                timeToFirstTokenMs,
-                tokensPerSecond: tokenCount > 1 ? tokensPerSecond : undefined,
-                totalTokens: tokenCount,
-              }, toolCalls, toolResults)
-            } else if (event.type === 'thinking_delta') {
-              if (prefsRef.current.useThinking) {
+          try {
+            for await (const event of llmStream) {
+              console.log('[VOICE AGENT EVENT]', JSON.stringify(event))
+              if (event.type === 'text_delta') {
                 const delta = event.text
                 if (!delta) continue
-                thinkingMessage += delta
+                if (firstTokenTime === null) {
+                  firstTokenTime = performance.now()
+                }
+                tokenCount++
+                assistantMessage += delta
+                splitter.push(delta)
+
+                const timeToFirstTokenMs = firstTokenTime - startTime
+                const durationSinceFirstToken = (performance.now() - firstTokenTime) / 1000
+                const tokensPerSecond = durationSinceFirstToken > 0 ? (tokenCount - 1) / durationSinceFirstToken : 0
+
+                updateAssistantMessage(assistantMessage, thinkingMessage, {
+                  timeToFirstTokenMs,
+                  tokensPerSecond: tokenCount > 1 ? tokensPerSecond : undefined,
+                  totalTokens: tokenCount,
+                }, toolCalls, toolResults)
+              } else if (event.type === 'thinking_delta') {
+                if (prefsRef.current.useThinking) {
+                  const delta = event.text
+                  if (!delta) continue
+                  thinkingMessage += delta
+                  updateAssistantMessage(assistantMessage, thinkingMessage, undefined, toolCalls, toolResults)
+                }
+              } else if (event.type === 'tool_call') {
+                toolCalls = [...toolCalls, event.call]
+                updateAssistantMessage(assistantMessage, thinkingMessage, undefined, toolCalls, toolResults)
+              } else if (event.type === 'tool_result') {
+                toolResults = [...toolResults, event.result]
+                // Continuation round: replace prior thinking so we don't stack confused reasoning.
+                thinkingMessage = ''
                 updateAssistantMessage(assistantMessage, thinkingMessage, undefined, toolCalls, toolResults)
               }
-            } else if (event.type === 'tool_call') {
-              toolCalls = [...toolCalls, event.call]
-              updateAssistantMessage(assistantMessage, thinkingMessage, undefined, toolCalls, toolResults)
-            } else if (event.type === 'tool_result') {
-              toolResults = [...toolResults, event.result]
-              // Continuation round: replace prior thinking so we don't stack confused reasoning.
-              thinkingMessage = ''
-              updateAssistantMessage(assistantMessage, thinkingMessage, undefined, toolCalls, toolResults)
             }
-          }
-          splitter.close()
+            splitter.close()
 
-          promoteThinkingToAnswerIfNeeded()
+            promoteThinkingToAnswerIfNeeded()
 
-          if (!assistantMessage.trim() && !thinkingMessage.trim() && toolCalls.length === 0) {
-            throw new Error('LLM returned an empty response')
-          }
+            if (!assistantMessage.trim() && !thinkingMessage.trim() && toolCalls.length === 0) {
+              throw new Error('LLM returned an empty response')
+            }
 
-          await ttsTask
-          await tts.waitUntilDone()
+            await ttsTask
+            await tts.waitUntilDone()
 
-          if (pcmChunks.length > 0) {
-            const url = pcmChunksToObjectUrl(pcmChunks, samplingRate)
-            setMessages((prev) => {
-              const copy = [...prev]
-              const last = copy[copy.length - 1]
-              if (last?.role === 'assistant') {
-                if (last.audioUrl) URL.revokeObjectURL(last.audioUrl)
-                copy[copy.length - 1] = {
-                  ...last,
-                  audioUrl: url,
-                  content: assistantMessage,
-                  thinking: prefsRef.current.useThinking ? thinkingMessage : undefined,
-                  toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
-                  toolResults: toolResults.length > 0 ? toolResults : undefined,
+            if (pcmChunks.length > 0) {
+              const url = pcmChunksToObjectUrl(pcmChunks, samplingRate)
+              setMessages((prev) => {
+                const copy = [...prev]
+                const last = copy[copy.length - 1]
+                if (last?.role === 'assistant') {
+                  if (last.audioUrl) URL.revokeObjectURL(last.audioUrl)
+                  copy[copy.length - 1] = {
+                    ...last,
+                    audioUrl: url,
+                    content: assistantMessage,
+                    thinking: prefsRef.current.useThinking ? thinkingMessage : undefined,
+                    toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
+                    toolResults: toolResults.length > 0 ? toolResults : undefined,
+                  }
                 }
-              }
-              return copy
-            })
-          }
+                return copy
+              })
+            }
 
-          console.log('[LLM]', assistantMessage)
-          if (thinkingMessage) {
-            console.log('[LLM Thinking]', thinkingMessage)
+            console.log('[LLM]', assistantMessage)
+            if (thinkingMessage) {
+              console.log('[LLM Thinking]', thinkingMessage)
+            }
+          } catch (err) {
+            splitter.close()
+            try {
+              await ttsTask
+            } catch (_) { }
+
+            if (pcmChunks.length > 0) {
+              const url = pcmChunksToObjectUrl(pcmChunks, samplingRate)
+              setMessages((prev) => {
+                const copy = [...prev]
+                const last = copy[copy.length - 1]
+                if (last?.role === 'assistant') {
+                  if (last.audioUrl) URL.revokeObjectURL(last.audioUrl)
+                  copy[copy.length - 1] = {
+                    ...last,
+                    audioUrl: url,
+                    content: assistantMessage,
+                    thinking: prefsRef.current.useThinking ? thinkingMessage : undefined,
+                    toolCalls: toolCalls.length > 0 ? toolCalls : undefined,
+                    toolResults: toolResults.length > 0 ? toolResults : undefined,
+                  }
+                }
+                return copy
+              })
+            }
+            throw err
           }
         }
 
@@ -720,6 +748,16 @@ export function useVoiceAgent() {
           } else if (msgStatus === "recording") {
             setStatus("recording")
             setStatusMessage("Recording...")
+
+            // Barge-in: Interrupt assistant if user starts speaking while assistant is thinking/speaking
+            const isAssistantActive = isProcessingRef.current || tts.isSpeaking || tts.isSynthesizing
+            if (prefsRef.current.bargeInEnabled && isAssistantActive && (isCallActiveRef.current || isMicActiveRef.current)) {
+              console.log("[Voice] Barge-in! User started speaking. Interrupting assistant response.")
+              abortActiveGeneration()
+              if (prefsRef.current.ttsEnabled) {
+                tts.stop()
+              }
+            }
           } else if (msgStatus === "transcribing") {
             setStatus("transcribing")
             setStatusMessage("Transcribing...")
@@ -732,14 +770,18 @@ export function useVoiceAgent() {
             console.log("[STT]", text)
 
             if (isProcessingRef.current) {
-              console.debug("[Voice] Interrupting - new user input")
-              abortControllerRef.current?.abort()
+              if (prefsRef.current.bargeInEnabled) {
+                console.debug("[Voice] Interrupting - new user input")
+                abortControllerRef.current?.abort()
 
-              abortLLMVariant(getLLMVariant(selectedVariantIdRef.current), getLLMHandles())
-              if (prefsRef.current.ttsEnabled) {
-                tts.stop()
+                abortLLMVariant(getLLMVariant(selectedVariantIdRef.current), getLLMHandles())
+                if (prefsRef.current.ttsEnabled) {
+                  tts.stop()
+                }
+                pendingUserInputRef.current = text.trim()
+              } else {
+                console.debug("[Voice] Barge-in disabled. Ignoring user voice input during processing.")
               }
-              pendingUserInputRef.current = text.trim()
               return
             }
 
@@ -831,6 +873,7 @@ export function useVoiceAgent() {
         variantId: selectedId,
         useThinking: selection.useThinking,
         experimentalToolsEnabled: selection.experimentalToolsEnabled,
+        bargeInEnabled: prefsRef.current.bargeInEnabled,
         configured: true,
       }
       savePreferences(newPrefs)
@@ -1109,6 +1152,13 @@ export function useVoiceAgent() {
     prefsRef.current = next
   }, [])
 
+  const setBargeInEnabled = useCallback((enabled: boolean) => {
+    const next = { ...prefsRef.current, bargeInEnabled: enabled, configured: true }
+    savePreferences(next)
+    setPrefs(next)
+    prefsRef.current = next
+  }, [])
+
   const clearConversation = useCallback(() => {
     revokeMessageAudioUrls(messagesRef.current)
     setMessages([])
@@ -1200,6 +1250,7 @@ export function useVoiceAgent() {
     setHindiTypingEnabled,
     setUseThinking,
     setExperimentalToolsEnabled,
+    setBargeInEnabled,
     selectedLLMId: selectedVariantId,
     pendingImage,
     setPendingImage,

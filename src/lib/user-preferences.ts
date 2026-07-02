@@ -20,6 +20,7 @@ export interface UserPreferences {
   useThinking: boolean
   /** Opt-in for tool calling on models that don't follow tool instructions reliably. */
   experimentalToolsEnabled: boolean
+  bargeInEnabled: boolean
   configured: boolean
 }
 
@@ -35,6 +36,7 @@ export const DEFAULT_PREFERENCES: UserPreferences = {
   hindiTypingEnabled: false,
   useThinking: true,
   experimentalToolsEnabled: false,
+  bargeInEnabled: false,
   configured: false,
 }
 
@@ -69,6 +71,7 @@ function normalizePreferences(partial: Partial<UserPreferences>): UserPreference
     hindiTypingEnabled: partial.hindiTypingEnabled === true,
     useThinking: partial.useThinking !== false,
     experimentalToolsEnabled: partial.experimentalToolsEnabled === true,
+    bargeInEnabled: partial.bargeInEnabled === true,
     configured: partial.configured === true,
   }
 }

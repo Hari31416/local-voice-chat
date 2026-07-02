@@ -226,6 +226,8 @@ export default function App() {
                   onForceSubmitSTT={agent.forceSubmitSTT}
                   tts={agent.tts}
                   globalAnalyser={agent.tts.analyser}
+                  bargeInEnabled={agent.prefs.bargeInEnabled}
+                  onToggleBargeIn={() => agent.setBargeInEnabled(!agent.prefs.bargeInEnabled)}
                 />
               ) : (
                 <>

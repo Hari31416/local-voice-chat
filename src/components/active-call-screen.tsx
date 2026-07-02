@@ -1,4 +1,4 @@
-import { Mic, MicOff, PhoneOff, Volume2, VolumeX, Square, Send, Brain } from 'lucide-react'
+import { Mic, MicOff, PhoneOff, Volume2, VolumeX, Square, Send, Brain, Zap } from 'lucide-react'
 import { LiveWaveform } from '@/components/ui/live-waveform'
 import type { VoiceAgentStatus } from '@/lib/voice-agent-types'
 import type { useTTS } from '@/hooks/use-tts'
@@ -17,6 +17,8 @@ interface ActiveCallScreenProps {
   onForceSubmitSTT?: () => void
   tts: ReturnType<typeof useTTS>
   globalAnalyser: AnalyserNode | null
+  bargeInEnabled: boolean
+  onToggleBargeIn: () => void
 }
 
 export function ActiveCallScreen({
@@ -32,6 +34,8 @@ export function ActiveCallScreen({
   onForceSubmitSTT,
   tts,
   globalAnalyser,
+  bargeInEnabled,
+  onToggleBargeIn,
 }: ActiveCallScreenProps) {
   const isSpeaking = status === 'speaking' || status === 'synthesizing'
   const activeAnalyser = isSpeaking ? globalAnalyser : waveformAnalyser
@@ -171,47 +175,62 @@ export function ActiveCallScreen({
         </div>
       </div>
 
-      <div className='w-full max-w-sm flex items-center justify-center gap-6 mt-6 animate-fade-up'>
-        <button
-          onClick={() => tts.setMuted(!tts.muted)}
-          className={cn(
-            'p-3 rounded-full border bg-white/[0.03] transition-all cursor-pointer shadow-md',
-            tts.muted
-              ? 'border-red-500/30 text-red-400 hover:bg-red-500/10'
-              : 'border-white/[0.08] text-zinc-400 hover:text-white hover:bg-white/[0.08]'
-          )}
-          title={tts.muted ? 'Unmute Speaker' : 'Mute Speaker'}
-        >
-          {tts.muted ? <VolumeX className='h-5 w-5' /> : <Volume2 className='h-5 w-5' />}
-        </button>
+      <div className='w-full max-w-sm flex items-center justify-between mt-6 animate-fade-up'>
+        <div className='flex items-center gap-3 flex-1 justify-end mr-4'>
+          <button
+            onClick={() => tts.setMuted(!tts.muted)}
+            className={cn(
+              'p-3 rounded-full border bg-white/[0.03] transition-all cursor-pointer shadow-md',
+              tts.muted
+                ? 'border-red-500/30 text-red-400 hover:bg-red-500/10'
+                : 'border-white/[0.08] text-zinc-400 hover:text-white hover:bg-white/[0.08]'
+            )}
+            title={tts.muted ? 'Unmute Speaker' : 'Mute Speaker'}
+          >
+            {tts.muted ? <VolumeX className='h-5 w-5' /> : <Volume2 className='h-5 w-5' />}
+          </button>
+        </div>
 
         <button
           onClick={onEndCall}
-          className='h-14 w-14 rounded-full bg-red-600 hover:bg-red-500 text-white flex items-center justify-center shadow-lg shadow-red-600/30 hover:shadow-red-500/40 transition-all duration-300 hover:scale-[1.08] cursor-pointer'
+          className='h-14 w-14 rounded-full bg-red-600 hover:bg-red-500 text-white flex items-center justify-center shadow-lg shadow-red-600/30 hover:shadow-red-500/40 transition-all duration-300 hover:scale-[1.08] cursor-pointer z-10'
           title='End Call'
         >
           <PhoneOff className='h-6 w-6' />
         </button>
 
-        {isGenerating ? (
+        <div className='flex items-center gap-3 flex-1 justify-start ml-4'>
           <button
-            onClick={onStopGeneration}
-            className='p-3 rounded-full border border-amber-500/30 bg-amber-600/20 hover:bg-amber-600/30 text-amber-400 transition-all cursor-pointer shadow-md'
-            title='Stop Assistant Speaking'
+            onClick={onToggleBargeIn}
+            className={cn(
+              'p-3 rounded-full border bg-white/[0.03] transition-all cursor-pointer shadow-md',
+              bargeInEnabled
+                ? 'border-amber-500/30 text-amber-400 hover:bg-amber-500/10'
+                : 'border-white/[0.08] text-zinc-500 hover:text-zinc-300 hover:bg-white/[0.08]'
+            )}
+            title={bargeInEnabled ? 'Disable Barge-in' : 'Enable Barge-in'}
           >
-            <Square className='h-5 w-5 fill-current' />
+            <Zap className={cn('h-5 w-5', bargeInEnabled && 'fill-current')} />
           </button>
-        ) : (status === 'listening' || status === 'recording') && onForceSubmitSTT ? (
-          <button
-            onClick={onForceSubmitSTT}
-            className='p-3 rounded-full border border-emerald-500/30 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 transition-all cursor-pointer shadow-md'
-            title='Force Submit Speech'
-          >
-            <Send className='h-5 w-5' />
-          </button>
-        ) : (
-          <div className='w-12 h-12' />
-        )}
+
+          {isGenerating ? (
+            <button
+              onClick={onStopGeneration}
+              className='p-3 rounded-full border border-amber-500/30 bg-amber-600/20 hover:bg-amber-600/30 text-amber-400 transition-all cursor-pointer shadow-md'
+              title='Stop Assistant Speaking'
+            >
+              <Square className='h-5 w-5 fill-current' />
+            </button>
+          ) : (status === 'listening' || status === 'recording') && onForceSubmitSTT ? (
+            <button
+              onClick={onForceSubmitSTT}
+              className='p-3 rounded-full border border-emerald-500/30 bg-emerald-600/20 hover:bg-emerald-600/30 text-emerald-400 transition-all cursor-pointer shadow-md'
+              title='Force Submit Speech'
+            >
+              <Send className='h-5 w-5' />
+            </button>
+          ) : null}
+        </div>
       </div>
     </div>
   )
