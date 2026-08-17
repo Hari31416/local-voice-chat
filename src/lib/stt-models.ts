@@ -1,16 +1,26 @@
-export type STTEngineType = 'transformers'
+export type STTEngineType = 'transformers' | 'sherpa-onnx'
 
 export interface STTModelOption {
   id: string
   name: string
   sizeLabel: string
   isEnglishOnly: boolean
-  /** HuggingFace model path used by the transformers.js pipeline. */
+  /** HuggingFace model path used by the transformers.js pipeline or sherpa-onnx loader. */
   huggingFacePath: string
   engineType: STTEngineType
 }
 
 export const STT_OPTIONS: STTModelOption[] = [
+  // ── SraVaani (ARTPARK-IISc / FastConformer TDT) ──────────────────────────
+  {
+    id: 'sravaani-1.0-onnx',
+    name: 'SraVaani 1.0 (65 Indic Languages - FastConformer)',
+    sizeLabel: '~1.8 GB',
+    isEnglishOnly: false,
+    huggingFacePath: 'killbanhar/sravaani-onnx',
+    engineType: 'sherpa-onnx',
+  },
+
   // ── Whisper ─────────────────────────────────────────────────────────────
   {
     id: 'whisper-tiny.en',

@@ -26,12 +26,15 @@ These models are loaded via MLC's WebLLM CDN runtime endpoints:
 
 ## 2. Speech-to-Text (STT) & Voice Activity Detection (VAD)
 
-All STT engines reside inside the background thread worker (`stt-worker-esm.js`) using Hugging Face Transformers.js.
+All STT engines reside inside background thread workers (`stt-worker-esm.js` and `sherpa-stt-worker.js`) using Hugging Face Transformers.js and Sherpa-ONNX WebAssembly runtimes.
 
-### 2.1. Voice Activity Detection (VAD)
+### 2.1. SraVaani Models (ARTPARK-IISc)
+- **SraVaani 1.0 (65 Indic Languages - FastConformer TDT)**: `killbanhar/sravaani-onnx` (~1.8 GB fp32, Base model: `ARTPARK-IISc/SraVaani-1.0`)
+
+### 2.2. Voice Activity Detection (VAD)
 - **Silero VAD v4**: `onnx-community/silero-vad`
 
-### 2.2. Whisper Models (OpenAI)
+### 2.3. Whisper Models (OpenAI)
 - **Whisper Tiny (English Only)**: `onnx-community/whisper-tiny.en`
 - **Whisper Tiny (Multilingual)**: `onnx-community/whisper-tiny`
 - **Whisper Base (English Only)**: `onnx-community/whisper-base.en`
@@ -39,16 +42,16 @@ All STT engines reside inside the background thread worker (`stt-worker-esm.js`)
 - **Whisper Small (English Only)**: `onnx-community/whisper-small.en`
 - **Whisper Small (Multilingual)**: `onnx-community/whisper-small`
 
-### 2.3. Distil-Whisper Models (Hugging Face)
+### 2.4. Distil-Whisper Models (Hugging Face)
 - **Distil-Whisper Small (English Only)**: `onnx-community/distil-small.en`
 - **Distil-Whisper Medium (English Only)**: `onnx-community/distil-medium.en`
 - **Distil-Whisper Large v3.5 (Multilingual)**: `onnx-community/distil-large-v3.5-ONNX`
 
-### 2.4. Moonshine Models (Useful Sensors)
+### 2.5. Moonshine Models (Useful Sensors)
 - **Moonshine Tiny (English Only)**: `onnx-community/moonshine-tiny-ONNX`
 - **Moonshine Base (English Only)**: `onnx-community/moonshine-base-ONNX`
 
-### 2.5. Wav2Vec2 Models (Meta AI)
+### 2.6. Wav2Vec2 Models (Meta AI)
 - **Wav2Vec2 Base (English Only)**: `Xenova/wav2vec2-base-960h`
 - **Wav2Vec2 Large XLSR (Multilingual)**: `Xenova/wav2vec2-large-xlsr-53-english`
 

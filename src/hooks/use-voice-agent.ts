@@ -40,6 +40,7 @@ import { resizeImage } from "@/lib/utils"
 import { revokeMessageAudioUrls } from "@/lib/message-audio-urls"
 import { pcmToWav } from "@/lib/piper/wav"
 import { TextSplitterStream } from "@/lib/splitter"
+import { STT_OPTIONS } from "@/lib/stt-models"
 
 function concatPCM(chunks: Float32Array[]): Float32Array {
   const total = chunks.reduce((sum, chunk) => sum + chunk.length, 0)
@@ -93,6 +94,7 @@ export function useVoiceAgent() {
   const [micAnalyser, setMicAnalyser] = useState<AnalyserNode | null>(null)
 
   const workerRef = useRef<Worker | null>(null)
+  const currentWorkerUrlRef = useRef<string | null>(null)
   const audioContextRef = useRef<AudioContext | null>(null)
   const workletNodeRef = useRef<AudioWorkletNode | null>(null)
   const mediaStreamSourceRef = useRef<MediaStreamAudioSourceNode | null>(null)
@@ -701,10 +703,20 @@ export function useVoiceAgent() {
     console.log("[Voice] Models loaded")
   }, [tts, loadLlm])
 
-  const initWorker = useCallback(() => {
-    if (workerRef.current) return
+  const initWorker = useCallback((targetModelId?: string) => {
+    const activeModelId = targetModelId || prefsRef.current.sttModelId
+    const sttOption = STT_OPTIONS.find((m) => m.id === activeModelId)
+    const workerUrl = sttOption?.engineType === "sherpa-onnx" ? "/sherpa-stt-worker.js" : "/stt-worker-esm.js"
 
-    const worker = new Worker('/stt-worker-esm.js', { type: 'module' })
+    if (workerRef.current && currentWorkerUrlRef.current === workerUrl) return
+
+    if (workerRef.current) {
+      workerRef.current.terminate()
+      workerRef.current = null
+    }
+
+    const worker = new Worker(workerUrl, { type: "module" })
+    currentWorkerUrlRef.current = workerUrl
 
     worker.onmessage = async (event) => {
       const { type, status: msgStatus, message, text, isFinal, progress } = event.data
@@ -823,7 +835,7 @@ export function useVoiceAgent() {
     setStatus("loading")
     if (prefsRef.current.sttEnabled) {
       setDebugInfo((prev) => ({ ...prev, sttLoaded: false }))
-      initWorker()
+      initWorker(prefsRef.current.sttModelId)
       setSttLoadProgress(0)
       setStatusMessage("Loading STT models...")
       workerRef.current?.postMessage({ type: "init", modelId: prefsRef.current.sttModelId })
@@ -841,7 +853,7 @@ export function useVoiceAgent() {
       prefsRef.current = next
     }
     setDebugInfo((prev) => ({ ...prev, sttLoaded: false }))
-    initWorker()
+    initWorker(activeModelId)
     setStatus('loading')
     setSttLoadProgress(0)
     setStatusMessage(`Loading STT model (${activeModelId})...`)
@@ -849,7 +861,12 @@ export function useVoiceAgent() {
   }, [initWorker])
 
   const transcribeAudioBuffer = useCallback((buffer: Float32Array) => {
-    initWorker()
+    initWorker(prefsRef.current.sttModelId)
+    const sttLang = prefsRef.current.ttsLanguage === "na" ? "hi" : prefsRef.current.ttsLanguage
+    workerRef.current?.postMessage({
+      type: "set_language",
+      language: (sttLang && sttLang !== "auto") ? sttLang : null,
+    })
     setSttTranscriptResult(null)
     setSttTranscribing(true)
     setStatus("transcribing")

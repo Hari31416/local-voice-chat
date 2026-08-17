@@ -6,7 +6,7 @@ A fully local voice AI workbench in your browser — conversational chat, text-t
 
 **Everything runs in your browser:**
 
-- **Speech-to-Text**: Whisper, Distil-Whisper, Moonshine, or Wav2Vec2 — all via WebGPU/WASM (optional — disable for text-only chat)
+- **Speech-to-Text**: SraVaani 1.0 (65 Indic languages via Sherpa-ONNX WASM), Whisper, Distil-Whisper, Moonshine, or Wav2Vec2 — all via WebGPU/WASM (optional — disable for text-only chat)
 - **Voice Activity Detection**: Silero VAD detects when you're speaking with a robust memory management/tensor disposal flow
 - **LLM**: Gemma 4 E2B, Liquid LFM 2.5 (230M/350M) via custom kernels, Qwen 3.5 (0.8B/2B/4B) via WebGPU, or Qwen/Llama via WebLLM (integrated via AI SDK v6)
 - **Text-to-Speech**: **Supertonic 3** (multilingual) or **Piper** (lightweight per-voice models) — optional for text-only mode
@@ -39,7 +39,7 @@ graph TD
 
   subgraph Audio Pipeline
     Mic[Microphone Input] --> VAD[Silero VAD - Voice Activity Detection]
-    VAD --> STT[STT Worker - Whisper / Moonshine / Wav2Vec2]
+    VAD --> STT[STT Workers - SraVaani / Whisper / Moonshine / Wav2Vec2]
   end
 
   subgraph AI Engine [Browser-AI Engine - AI SDK v6]
